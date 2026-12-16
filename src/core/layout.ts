@@ -1238,16 +1238,46 @@ function buildCrossword2D(
         }
       }
 
-      // If strict 0-touch expansions failed from primary link, try fallback links (more anchors for large palettes)
+      // If strict 0-touch expansions failed from primary link, try exposed perimeter fallback anchors
       if (expansions.length === 0) {
-        const fallbacks = bestFallbackLinks(st.placedRamps, chosenRamp, m > 14 ? 5 : 1);
-        for (const fb of fallbacks) {
+        const exposedPairs: Array<{ anchorColor: number; myColor: number; cost: number }> = [];
+        for (const rId of st.placedRamps) {
+          for (const anc of ramps[rId].colorIds) {
+            const p = st.board.colorCells.get(anc)?.[0];
+            if (!p) continue;
+            // Only consider anchors that have at least one open orthogonal neighbor
+            let hasOpen = false;
+            for (let d = 0; d < 4; d++) {
+              if (!st.board.has(p.x + DX4[d], p.y + DY4[d])) {
+                hasOpen = true;
+                break;
+              }
+            }
+            if (!hasOpen) continue;
+            const ca = colors[anc];
+            for (const b of chosenRamp.colorIds) {
+              const cb = colors[b];
+              const dist = Math.hypot(
+                ca.oklab.L - cb.oklab.L,
+                ca.oklab.a - cb.oklab.a,
+                ca.oklab.b - cb.oklab.b
+              );
+              exposedPairs.push({ anchorColor: anc, myColor: b, cost: dist });
+            }
+          }
+        }
+        exposedPairs.sort((x, y) => x.cost - y.cost);
+        const triedAnchors = new Set<number>();
+        const maxFallbackTries = m > 14 ? 28 : 4;
+        for (const fb of exposedPairs) {
+          if (triedAnchors.has(fb.anchorColor)) continue;
+          triedAnchors.add(fb.anchorColor);
           for (const exp of generateRampPlacements(st, chosenRamp, fb.anchorColor, fb.myColor)) {
             if (attachSideBranchesForRamp(exp.board, chosenRamp.id)) {
               expansions.push(exp);
             }
           }
-          if (expansions.length > 0) break;
+          if (expansions.length > 0 || triedAnchors.size >= maxFallbackTries) break;
         }
       }
 
@@ -1366,7 +1396,8 @@ function buildCrossword2D(
 function orderRampsHorizontally(
   ramps: PrimaryRamp[],
   links: RampLink[],
-  preferNeutralCenter: boolean
+  preferNeutralCenter: boolean,
+  greedyLinks = false
 ): PrimaryRamp[] {
   const m = ramps.length;
   if (m <= 1) return [...ramps];
@@ -1391,7 +1422,7 @@ function orderRampsHorizontally(
     return sc;
   };
 
-  if (m <= 11) {
+  if (m <= 11 && !greedyLinks) {
     const full = 1 << m;
     const dp = new Float64Array(full * m).fill(-1e9);
     const parent = new Int8Array(full * m).fill(-1);
@@ -1452,11 +1483,45 @@ function orderRampsHorizontally(
     return order.map((i) => ramps[i]);
   }
 
-  const order = Array.from({ length: m }, (_, i) => i).sort((a, b) => {
-    if (ramps[a].isNeutral !== ramps[b].isNeutral) return ramps[a].isNeutral ? -1 : 1;
-    return ramps[a].meanHue - ramps[b].meanHue;
-  });
-  return order.map((i) => ramps[i]);
+  if (greedyLinks) {
+    // Greedy link-chaining order (works cleanly for large 12..40 ramp palettes)
+    const used = new Set<number>();
+    let cur = ramps.findIndex((r) => r.isNeutral);
+    if (cur < 0) {
+      cur = Array.from({ length: m }, (_, i) => i).reduce((best, i) =>
+        ramps[i].colorIds.length > ramps[best].colorIds.length ? i : best
+      );
+    }
+    const seq: number[] = [cur];
+    used.add(cur);
+    while (seq.length < m) {
+      let bestNext = -1;
+      let bestSc = -Infinity;
+      for (let i = 0; i < m; i++) {
+        if (used.has(i)) continue;
+        const sc = pairScore(cur, i);
+        if (sc > bestSc) {
+          bestSc = sc;
+          bestNext = i;
+        }
+      }
+      seq.push(bestNext);
+      used.add(bestNext);
+      cur = bestNext;
+    }
+    return seq.map((i) => ramps[i]);
+  }
+
+  const neutrals = Array.from({ length: m }, (_, i) => i).filter((i) => ramps[i].isNeutral);
+  const chromas = Array.from({ length: m }, (_, i) => i)
+    .filter((i) => !ramps[i].isNeutral)
+    .sort((a, b) => ramps[a].meanHue - ramps[b].meanHue);
+
+  if (preferNeutralCenter && neutrals.length > 0) {
+    const mid = Math.floor(chromas.length / 2);
+    return [...chromas.slice(0, mid), ...neutrals, ...chromas.slice(mid)].map((i) => ramps[i]);
+  }
+  return [...neutrals, ...chromas].map((i) => ramps[i]);
 }
 
 function popcount(x: number): number {
@@ -1627,13 +1692,59 @@ function unifyComponents(board: GridBoard, decomp: RampDecomposition): void {
 function buildHollowColumns(
   decomp: RampDecomposition,
   opts: LayoutOptions,
-  preferNeutralCenter: boolean
+  preferNeutralCenter: boolean,
+  greedyLinks = false,
+  rowCount = 1,
+  presortedRamps?: PrimaryRamp[]
 ): GridBoard {
   const board = new GridBoard();
   const colors = decomp.colors;
-  const orderedRamps = orderRampsHorizontally(decomp.ramps, decomp.links, preferNeutralCenter);
+  const orderedRamps =
+    presortedRamps ?? orderRampsHorizontally(decomp.ramps, decomp.links, preferNeutralCenter, greedyLinks);
   const m = orderedRamps.length;
   if (m === 0) return board;
+
+  if (rowCount > 1 && m >= rowCount * 3) {
+    // Multi-tier stacked hollow rows for large palettes (alternating vertical polarity so shadows meet shadows!)
+    const perRow = Math.ceil(m / rowCount);
+    let yCursor = 0;
+    for (let rIdx = 0; rIdx < rowCount; rIdx++) {
+      const slice = orderedRamps.slice(rIdx * perRow, (rIdx + 1) * perRow);
+      if (slice.length === 0) continue;
+      const sliceIds = new Set(slice.map((r) => r.id));
+      const subDecomp: RampDecomposition = {
+        ...decomp,
+        ramps: slice,
+        sideBranches: decomp.sideBranches.filter((sb) => sliceIds.has(sb.parentRampId)),
+        links: decomp.links.filter((l) => sliceIds.has(l.fromRamp) && sliceIds.has(l.toRamp)),
+      };
+      // Alternate brightOnTop between stacked tiers so touching boundaries match in luminance (dark-to-dark / light-to-light)
+      const tierOpts: LayoutOptions = rIdx % 2 === 1 ? { ...opts, brightOnTop: !opts.brightOnTop } : opts;
+      const rowBoard = buildHollowColumns(subDecomp, tierOpts, false, false, 1, slice);
+      const bnd = rowBoard.bounds();
+      const shiftX = -bnd.minX;
+      const shiftY = yCursor - bnd.minY;
+      for (const cell of rowBoard.cells.values()) {
+        board.setCell({
+          ...cell,
+          x: cell.x + shiftX,
+          y: cell.y + shiftY,
+        });
+      }
+      for (const sk of rowBoard.seamlessPairs) {
+        const [a, b] = sk.split('|');
+        const [ax, ay] = a.split(',').map(Number);
+        const [bx, by] = b.split(',').map(Number);
+        board.addSeam(ax + shiftX, ay + shiftY, bx + shiftX, by + shiftY);
+      }
+      for (const re of rowBoard.realizedEdgeMap.values()) {
+        board.markEdge(re.u, re.v, re.stretchCount, re.usesBridge);
+      }
+      yCursor += bnd.h + 1;
+    }
+    unifyComponents(board, decomp);
+    return board;
+  }
 
   const rampToCol = new Map<number, number>();
   orderedRamps.forEach((r, colIdx) => rampToCol.set(r.id, colIdx));
@@ -2176,6 +2287,15 @@ export function generateLayoutCandidates(
     candidates.push(
       finalizeLayout(buildHollowColumns(decomp, opts, true), graph, 'hollow-neutral-center', opts)
     );
+  }
+  if (decomp.ramps.length >= 12) {
+    candidates.push(
+      finalizeLayout(buildHollowColumns(decomp, opts, false, true), graph, 'hollow-linked', opts)
+    );
+    const tiered = finalizeLayout(buildHollowColumns(decomp, opts, false, false, 2), graph, 'hollow-tiered-2', opts);
+    if (tiered.metrics.totalEnergy < 400) {
+      candidates.push(tiered);
+    }
   }
 
   candidates.sort((a, b) => a.metrics.totalEnergy - b.metrics.totalEnergy);

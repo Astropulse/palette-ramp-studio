@@ -189,6 +189,7 @@ describe('End-to-end Ramp Graph + 2D Orthogonal Grid Embedding', () => {
 
     const res = runPaletteRampPipeline({ palette: extracted });
     expect(res.colors.length).toBe(256);
+    expect(res.candidates.length).toBeGreaterThanOrEqual(4);
     const placedNodes = new Set(
       res.bestLayout.cells.filter((c) => c.kind === 'node' || c.kind === 'bridge').map((c) => c.colorId)
     );

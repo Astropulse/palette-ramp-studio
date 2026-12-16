@@ -173,7 +173,9 @@ function renderAll(): void {
   stripEl.innerHTML = '';
   const seenSigs = new Set<string>();
   res.candidates.forEach((cand, idx) => {
-    const sig = `${cand.width}x${cand.height}-${cand.metrics.stretchCells}-${cand.metrics.bendCount}-${cand.metrics.falseTouches}-${cand.metrics.bridgeCount}`;
+    const first = cand.cells[0];
+    const mid = cand.cells[Math.floor(cand.cells.length / 2)];
+    const sig = `${cand.width}x${cand.height}-${cand.metrics.stretchCells}-${cand.metrics.bendCount}-${cand.metrics.falseTouches}-${cand.metrics.bridgeCount}-${first?.colorId ?? -1}@${first?.x ?? 0},${first?.y ?? 0}-${mid?.colorId ?? -1}@${mid?.x ?? 0},${mid?.y ?? 0}`;
     if (seenSigs.has(sig) && idx !== state.selectedCandidateIdx) return;
     seenSigs.add(sig);
     if (stripEl.children.length >= 6) return;
