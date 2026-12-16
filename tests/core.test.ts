@@ -171,6 +171,36 @@ describe('End-to-end Ramp Graph + 2D Orthogonal Grid Embedding', () => {
     expect(hasEdge(5, 6)).toBe(true);
     expect(hasEdge(4, 3)).toBe(true);
   });
+
+  it('extracts and lays out up to 256 unique colors cleanly', () => {
+    // 16x16 image with 256 distinct RGB colors
+    const data = new Uint8Array(16 * 16 * 4);
+    for (let i = 0; i < 256; i++) {
+      const r = ((i & 0x07) * 36) & 0xff;
+      const g = (((i >> 3) & 0x07) * 36) & 0xff;
+      const b = (((i >> 6) & 0x03) * 85) & 0xff;
+      data[i * 4] = r;
+      data[i * 4 + 1] = g;
+      data[i * 4 + 2] = b;
+      data[i * 4 + 3] = 255;
+    }
+    const extracted = extractPaletteFromImage({ width: 16, height: 16, data });
+    expect(extracted.length).toBe(256);
+
+    const res = runPaletteRampPipeline({ palette: extracted });
+    expect(res.colors.length).toBe(256);
+    const placedNodes = new Set(
+      res.bestLayout.cells.filter((c) => c.kind === 'node' || c.kind === 'bridge').map((c) => c.colorId)
+    );
+    expect(placedNodes.size).toBe(256);
+    expect(res.bestLayout.metrics.missingEdges).toBe(0);
+    expect(res.bestLayout.metrics.falseTouches).toBe(0);
+
+    // Passing more than 256 colors caps cleanly at 256
+    const extra = [...extracted.map((c) => c.hex), '#010203', '#fefdfc'];
+    const capped = runPaletteRampPipeline({ palette: extra });
+    expect(capped.colors.length).toBe(256);
+  });
 });
 
 describe('Optional LLM Refinement Seam', () => {

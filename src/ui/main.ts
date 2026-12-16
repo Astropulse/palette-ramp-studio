@@ -279,14 +279,16 @@ function renderGraphEditor(): void {
   }
 
   // Draw nodes
+  const baseR = res.colors.length > 96 ? 7 : res.colors.length > 48 ? 10 : 13;
+  const fontSize = res.colors.length > 96 ? 7 : res.colors.length > 48 ? 8.5 : 10;
   for (const p of pts) {
     const col = res.colors[p.id];
     const selected = state.selectedGraphNode === p.id;
     const textCol = col.oklab.L > 0.55 ? '#111' : '#fff';
     html += `
       <g class="graph-node" data-id="${p.id}">
-        <circle cx="${p.x}" cy="${p.y}" r="${selected ? 16 : 13}" fill="${col.hex}" stroke="${selected ? '#68b5ff' : '#0c0d11'}" stroke-width="${selected ? 3.5 : 2.5}"/>
-        <text x="${p.x}" y="${p.y + 4}" text-anchor="middle" font-family="monospace" font-size="10" font-weight="700" fill="${textCol}" pointer-events="none">${p.id}</text>
+        <circle cx="${p.x}" cy="${p.y}" r="${selected ? baseR + 3 : baseR}" fill="${col.hex}" stroke="${selected ? '#68b5ff' : '#0c0d11'}" stroke-width="${selected ? 3.5 : 2.2}"/>
+        <text x="${p.x}" y="${p.y + fontSize * 0.35}" text-anchor="middle" font-family="monospace" font-size="${fontSize}" font-weight="700" fill="${textCol}" pointer-events="none">${p.id}</text>
       </g>
     `;
   }

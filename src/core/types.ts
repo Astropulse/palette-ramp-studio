@@ -187,6 +187,8 @@ export interface LLMRefinementSuggestion {
   rationale: string;
 }
 
+export const MAX_PALETTE_COLORS = 256;
+
 export const DEFAULT_GRAPH_OPTIONS: GraphOptions = {
   loopiness: 0.55,
   hueShiftPrior: 0.35,

@@ -12,13 +12,14 @@ import { buildPalette, parsePaletteText } from './color';
 import { buildRampGraph } from './graph';
 import { analyzeImageGuidance, extractPaletteFromImage, type RawImageData } from './image';
 import { generateLayoutCandidates } from './layout';
-import type {
-  GraphOptions,
-  GridLayout,
-  ImageGuidanceData,
-  LayoutOptions,
-  PaletteColor,
-  RampGraph,
+import {
+  MAX_PALETTE_COLORS,
+  type GraphOptions,
+  type GridLayout,
+  type ImageGuidanceData,
+  type LayoutOptions,
+  type PaletteColor,
+  type RampGraph,
 } from './types';
 
 export interface PipelineInput {
@@ -26,6 +27,8 @@ export interface PipelineInput {
   palette?: string[] | string | PaletteColor[];
   /** Optional guiding pixel art image (if palette omitted, extracted from image) */
   image?: RawImageData;
+  /** Maximum colors to include (clamped to 2..256, default 256) */
+  maxColors?: number;
   graphOptions?: Partial<GraphOptions>;
   layoutOptions?: Partial<LayoutOptions>;
 }
@@ -39,20 +42,22 @@ export interface PipelineResult {
 }
 
 export function runPaletteRampPipeline(input: PipelineInput): PipelineResult {
+  const cap = Math.max(2, Math.min(MAX_PALETTE_COLORS, Math.round(input.maxColors ?? MAX_PALETTE_COLORS)));
   let colors: PaletteColor[];
   if (input.palette) {
     if (typeof input.palette === 'string') {
-      colors = buildPalette(parsePaletteText(input.palette));
+      colors = buildPalette(parsePaletteText(input.palette).slice(0, cap));
     } else if (
       input.palette.length > 0 &&
       typeof input.palette[0] === 'string'
     ) {
-      colors = buildPalette(input.palette as string[]);
+      colors = buildPalette((input.palette as string[]).slice(0, cap));
     } else {
-      colors = input.palette as PaletteColor[];
+      const prebuilt = input.palette as PaletteColor[];
+      colors = prebuilt.length > cap ? buildPalette(prebuilt.slice(0, cap).map((c) => c.hex)) : prebuilt;
     }
   } else if (input.image) {
-    colors = extractPaletteFromImage(input.image);
+    colors = extractPaletteFromImage(input.image, cap);
   } else {
     colors = [];
   }

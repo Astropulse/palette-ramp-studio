@@ -671,9 +671,9 @@ function buildCrossword2D(
     });
   }
 
-  // Also allow finding fallback best perceptual connection between any two ramps if needed
-  const bestFallbackLink = (placedRampIds: Set<number>, targetRamp: PrimaryRamp) => {
-    let best: { anchorColor: number; myColor: number; cost: number } | null = null;
+  // Also allow finding fallback best perceptual connections between placed ramps and a target ramp
+  const bestFallbackLinks = (placedRampIds: Set<number>, targetRamp: PrimaryRamp, maxPairs = 1) => {
+    const pairs: Array<{ anchorColor: number; myColor: number; cost: number }> = [];
     for (const rId of placedRampIds) {
       const r = ramps[rId];
       for (const a of r.colorIds) {
@@ -685,14 +685,23 @@ function buildCrossword2D(
             ca.oklab.a - cb.oklab.a,
             ca.oklab.b - cb.oklab.b
           );
-          if (!best || d < best.cost) {
-            best = { anchorColor: a, myColor: b, cost: d };
-          }
+          pairs.push({ anchorColor: a, myColor: b, cost: d });
         }
       }
     }
-    return best;
+    pairs.sort((x, y) => x.cost - y.cost);
+    const out: Array<{ anchorColor: number; myColor: number; cost: number }> = [];
+    const seenAnchors = new Set<number>();
+    for (const p of pairs) {
+      if (seenAnchors.has(p.anchorColor)) continue;
+      seenAnchors.add(p.anchorColor);
+      out.push(p);
+      if (out.length >= maxPairs) break;
+    }
+    return out;
   };
+  const bestFallbackLink = (placedRampIds: Set<number>, targetRamp: PrimaryRamp) =>
+    bestFallbackLinks(placedRampIds, targetRamp, 1)[0] ?? null;
 
   interface BeamState {
     board: GridBoard;
@@ -1150,7 +1159,7 @@ function buildCrossword2D(
   if (!attachSideBranchesForRamp(beam[0].board, seedRamp.id)) return null;
 
   // Beam search over all remaining ramps!
-  const beamWidth = m <= 6 ? 16 : 14;
+  const beamWidth = m <= 6 ? 16 : m <= 14 ? 14 : m <= 20 ? 8 : 5;
 
   for (let step = 1; step < m; step++) {
     const nextBeam: BeamState[] = [];
@@ -1229,15 +1238,16 @@ function buildCrossword2D(
         }
       }
 
-      // If strict 0-touch expansions failed from primary link, try fallback link
+      // If strict 0-touch expansions failed from primary link, try fallback links (more anchors for large palettes)
       if (expansions.length === 0) {
-        const fb = bestFallbackLink(st.placedRamps, chosenRamp);
-        if (fb) {
+        const fallbacks = bestFallbackLinks(st.placedRamps, chosenRamp, m > 14 ? 5 : 1);
+        for (const fb of fallbacks) {
           for (const exp of generateRampPlacements(st, chosenRamp, fb.anchorColor, fb.myColor)) {
             if (attachSideBranchesForRamp(exp.board, chosenRamp.id)) {
               expansions.push(exp);
             }
           }
+          if (expansions.length > 0) break;
         }
       }
 
@@ -2147,8 +2157,9 @@ export function generateLayoutCandidates(
     if (neutralIdx >= 0) seedIndices.add(neutralIdx);
     seedIndices.add(hubIdx);
 
+    const seedList = graph.colors.length > 96 ? [...seedIndices].slice(0, 2) : [...seedIndices];
     let variantNum = 0;
-    for (const sIdx of seedIndices) {
+    for (const sIdx of seedList) {
       variantNum++;
       const cwV = buildCrossword2D(decomp, opts, sIdx, 'V');
       if (cwV) candidates.push(finalizeLayout(cwV, graph, `crossword-2d-v${variantNum}`, opts));

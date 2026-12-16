@@ -1,5 +1,5 @@
 import { buildPalette, oklabDist, rgbToHex, rgbToOklab } from './color';
-import type { ImageGuidanceData, PaletteColor } from './types';
+import { MAX_PALETTE_COLORS, type ImageGuidanceData, type PaletteColor } from './types';
 
 export interface RawImageData {
   width: number;
@@ -14,7 +14,7 @@ export interface RawImageData {
  */
 export function extractPaletteFromImage(
   img: RawImageData,
-  maxColors = 64,
+  maxColors = MAX_PALETTE_COLORS,
   alphaThreshold = 128
 ): PaletteColor[] {
   const counts = new Map<string, number>();
