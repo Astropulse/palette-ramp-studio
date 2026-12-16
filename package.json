@@ -1,0 +1,49 @@
+{
+  "name": "palette-ramp-studio",
+  "version": "1.0.0",
+  "description": "Open-source pixel art interlocking palette ramp graph extractor, 2D orthogonal grid embedder, and interactive studio",
+  "license": "MIT",
+  "author": "Astropulse",
+  "homepage": "https://retrodiffusion.ai/tools/palette-ramp-maker",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Astropulse/palette-ramp-studio.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Astropulse/palette-ramp-studio/issues"
+  },
+  "keywords": [
+    "pixel-art",
+    "palette",
+    "color-ramp",
+    "palette-ramp",
+    "lospec",
+    "oklab",
+    "aseprite",
+    "retro-diffusion",
+    "graph-layout"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/core/index.ts"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "cli": "tsx src/cli.ts",
+    "bench": "tsx tests/benchmark.ts"
+  },
+  "dependencies": {
+    "pngjs": "^7.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/pngjs": "^6.0.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5",
+    "vitest": "^2.1.8"
+  }
+}

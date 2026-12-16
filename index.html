@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Palette Ramp Studio — Pixel Art Interlocking Ramp Generator</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-grid" aria-hidden="true"></span>
+          <div>
+            <h1>Palette Ramp Studio</h1>
+            <span class="subtitle">Interlocking 2D Pixel-Art Ramp Extractor &amp; Orthogonal Embedder</span>
+          </div>
+        </div>
+        <div class="view-tabs" role="tablist">
+          <button class="tab active" data-view="ramp">2D Ramp Map</button>
+          <button class="tab" data-view="split">Split View</button>
+          <button class="tab" data-view="graph">Graph Editor</button>
+          <button class="tab" data-view="llm">Hybrid LLM</button>
+        </div>
+        <div class="export-bar">
+          <button id="btn-export-png" class="btn primary">PNG</button>
+          <button id="btn-export-svg" class="btn">SVG</button>
+          <button id="btn-export-gpl" class="btn">.GPL</button>
+          <button id="btn-export-json" class="btn">JSON</button>
+        </div>
+      </header>
+
+      <div class="workspace">
+        <aside class="sidebar">
+          <section class="panel">
+            <div class="panel-head">
+              <h2>1. Palette</h2>
+              <span id="color-count" class="badge">16 colors</span>
+            </div>
+            <label class="field">
+              <span>Preset Palette</span>
+              <select id="preset-select"></select>
+            </label>
+            <div class="swatch-strip" id="swatch-strip"></div>
+            <label class="field">
+              <span>Custom Hex / .GPL / .PAL</span>
+              <textarea id="palette-input" rows="3" placeholder="#140c1c #442434 ... or drop .hex/.gpl/.pal file"></textarea>
+            </label>
+            <div class="row-btns">
+              <button id="btn-apply-palette" class="btn small">Apply Text</button>
+              <label class="btn small file-btn">
+                Import File
+                <input id="palette-file" type="file" accept=".hex,.gpl,.pal,.txt,.png" hidden />
+              </label>
+              <button id="btn-reset-edits" class="btn small" title="Clear manual/LLM edge edits">Reset Edges</button>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h2>2. Image Guidance</h2>
+              <span id="image-badge" class="badge muted">Optional</span>
+            </div>
+            <div id="image-dropzone" class="dropzone">
+              <div id="image-empty" class="dropzone-empty">
+                <strong>Drop pixel art PNG</strong> or click to upload
+                <small>Extracts spatial color adjacency &amp; shading gradients</small>
+              </div>
+              <div id="image-preview-wrap" class="image-preview hidden">
+                <canvas id="image-preview-canvas"></canvas>
+                <div class="image-preview-meta">
+                  <div id="image-info"></div>
+                  <div class="row-btns">
+                    <label class="check-inline">
+                      <input id="chk-use-img-pal" type="checkbox" />
+                      <span>Use image palette</span>
+                    </label>
+                    <button id="btn-clear-image" class="btn tiny danger">Remove</button>
+                  </div>
+                </div>
+              </div>
+              <input id="image-file" type="file" accept="image/png,image/gif,image/webp" hidden />
+            </div>
+            <div class="row-btns" style="margin-top: 8px">
+              <button id="btn-demo-scene" class="btn small accent-outline">Load Demo Sprite Scene (Sweetie 16)</button>
+            </div>
+            <label class="slider-field" id="image-weight-wrap">
+              <div class="slider-head"><span>Image Guidance Weight</span><output id="out-img-weight">72%</output></div>
+              <input id="opt-img-weight" type="range" min="0" max="100" value="72" />
+            </label>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h2>3. Graph &amp; Layout</h2>
+            </div>
+            <label class="slider-field">
+              <div class="slider-head"><span>Loopiness (Interconnection)</span><output id="out-loopiness">55%</output></div>
+              <input id="opt-loopiness" type="range" min="0" max="100" value="55" />
+            </label>
+            <label class="slider-field">
+              <div class="slider-head"><span>Hue-Shift Prior</span><output id="out-hueshift">35%</output></div>
+              <input id="opt-hueshift" type="range" min="0" max="100" value="35" />
+            </label>
+            <label class="slider-field">
+              <div class="slider-head"><span>Max Node Degree</span><output id="out-maxdeg">4</output></div>
+              <input id="opt-maxdeg" type="range" min="2" max="5" value="4" />
+            </label>
+            <div class="check-grid">
+              <label class="check-inline"><input id="opt-bright-top" type="checkbox" checked /><span>Bright on top</span></label>
+              <label class="check-inline"><input id="opt-hollow" type="checkbox" checked /><span>Hollow loops</span></label>
+              <label class="check-inline"><input id="opt-bridges" type="checkbox" checked /><span>2.5D bridges</span></label>
+              <label class="check-inline"><input id="opt-triangles" type="checkbox" checked /><span>Prune 3-cycles</span></label>
+              <label class="check-inline"><input id="opt-disconnected" type="checkbox" /><span>Allow islands</span></label>
+              <label class="check-inline"><input id="opt-stretch-mark" type="checkbox" /><span>Mark stretches</span></label>
+              <label class="check-inline"><input id="opt-show-ids" type="checkbox" /><span>Show color IDs</span></label>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h2>4. Render Style</h2>
+            </div>
+            <div class="style-row">
+              <label class="field compact">
+                <span>Cell px</span>
+                <input id="opt-cellsize" type="number" min="4" max="48" value="24" />
+              </label>
+              <label class="field compact">
+                <span>Border px</span>
+                <input id="opt-border" type="number" min="1" max="6" value="2" />
+              </label>
+              <label class="field compact">
+                <span>Backdrop</span>
+                <select id="opt-bg">
+                  <option value="#66676e" selected>Classic Gray</option>
+                  <option value="#1e2028">Dark Slate</option>
+                  <option value="#eceef2">Light Paper</option>
+                  <option value="transparent">Transparent</option>
+                </select>
+              </label>
+            </div>
+          </section>
+        </aside>
+
+        <main class="stage-area">
+          <div class="metrics-bar" id="metrics-bar"></div>
+
+          <div class="stage-body" id="stage-body">
+            <!-- 2D Ramp Map Viewport -->
+            <div class="pane" id="pane-ramp">
+              <div class="pane-head">
+                <span>2D Orthogonal Ramp Map</span>
+                <span class="pane-hint" id="ramp-hover-info">Hover any swatch to inspect color &amp; connections</span>
+              </div>
+              <div class="canvas-viewport" id="ramp-viewport">
+                <div id="ramp-svg-host" class="svg-host"></div>
+              </div>
+            </div>
+
+            <!-- Interactive Graph Editor Viewport -->
+            <div class="pane hidden" id="pane-graph">
+              <div class="pane-head">
+                <span>Ramp Topology Graph <small>(Click two nodes to toggle an edge)</small></span>
+                <span class="pane-hint" id="graph-edit-status">Click a node to start connecting</span>
+              </div>
+              <div class="graph-viewport" id="graph-viewport">
+                <svg id="graph-svg" width="100%" height="100%"></svg>
+              </div>
+            </div>
+
+            <!-- Hybrid LLM Refinement Panel -->
+            <div class="pane hidden" id="pane-llm">
+              <div class="pane-head">
+                <span>Optional Hybrid LLM Graph Refinement</span>
+                <span class="pane-hint">LLM edits graph topology only — pure code handles exact 2D layout</span>
+              </div>
+              <div class="llm-body">
+                <div class="llm-grid">
+                  <div class="llm-card">
+                    <h3>Option A: Direct OpenAI / OpenRouter API</h3>
+                    <label class="field">
+                      <span>Endpoint URL</span>
+                      <input id="llm-endpoint" type="text" value="https://openrouter.ai/api/v1/chat/completions" />
+                    </label>
+                    <label class="field">
+                      <span>Model ID</span>
+                      <input id="llm-model" type="text" value="google/gemini-2.5-flash" />
+                    </label>
+                    <label class="field">
+                      <span>API Key (stored locally in browser only)</span>
+                      <input id="llm-apikey" type="password" placeholder="sk-or-..." />
+                    </label>
+                    <label class="field">
+                      <span>Optional Artistic Hint</span>
+                      <input id="llm-hint" type="text" placeholder="e.g. Keep skin tones separate from warm brick shadows" />
+                    </label>
+                    <button id="btn-llm-run" class="btn primary">Refine Graph with LLM</button>
+                    <div id="llm-status" class="llm-status"></div>
+                  </div>
+
+                  <div class="llm-card">
+                    <h3>Option B: Zero-API Copy / Paste Workflow</h3>
+                    <p class="muted-text">Copy this compact structured prompt into any LLM, then paste its JSON reply below.</p>
+                    <textarea id="llm-prompt-box" rows="9" readonly></textarea>
+                    <div class="row-btns">
+                      <button id="btn-llm-copy" class="btn small">Copy Prompt</button>
+                    </div>
+                    <label class="field" style="margin-top: 8px">
+                      <span>Paste LLM JSON Reply</span>
+                      <textarea id="llm-reply-box" rows="5" placeholder='{"addEdges":[[0,2]],"removeEdges":[],"rationale":"..."}'></textarea>
+                    </label>
+                    <button id="btn-llm-apply" class="btn small primary">Apply JSON Refinement</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="candidate-strip" id="candidate-strip"></div>
+        </main>
+      </div>
+    </div>
+    <script type="module" src="/src/ui/main.ts"></script>
+  </body>
+</html>
