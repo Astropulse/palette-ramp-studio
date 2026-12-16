@@ -1,12 +1,12 @@
 # Palette Ramp Studio
 
-Generate interlocking 2D pixel-art palette ramps (DawnBringer / Arne / Lospec style) from **any color palette**, optionally guided by a **pixel art image** that uses that palette.
+Generate interlocking 2D pixel-art palette ramps from **any color palette**, optionally guided by a **pixel art image** that uses that palette.
 
 **Try it live in your browser (free, no signup):** [retrodiffusion.ai/tools/palette-ramp-maker](https://retrodiffusion.ai/tools/palette-ramp-maker)
 
 ![Interlocking 2D palette ramps generated for DawnBringer 16/32, ENDESGA 32, Sweetie 16, PICO-8, Vinik 24, Nyx8, Oil 6, Chromatic Loop 12, and Resurrect 64](docs/preview-contact-sheet.png)
 
-Built as a **zero-dependency pure TypeScript core** (`src/core/`) so palette directories (such as [Lospec](https://lospec.com/palette-list)), pixel editors, web apps, and scripts can embed, fork, or improve it under the MIT license.
+Built as a **zero-dependency pure TypeScript core** (`src/core/`) under the MIT license so web apps, pixel art editors, and scripts can use or improve it directly.
 
 ## Features
 
@@ -27,7 +27,7 @@ Built as a **zero-dependency pure TypeScript core** (`src/core/`) so palette dir
   - Switch between **2D Ramp Map**, **Split View**, **Interactive Graph Editor** (click nodes/edges to edit live), and optional **Hybrid LLM** refinement (OpenRouter/OpenAI API or zero-API copy/paste JSON).
   - Export pixel-perfect **PNG**, **SVG**, **JSON**, and ramp-ordered **`.gpl`** (Aseprite/GIMP).
 
-## Using the Core Engine in Your Own App (e.g. Lospec / Web / Node)
+## Using the Core Engine as a Library
 
 Everything under `src/core/` is pure TypeScript with **zero runtime dependencies** (browser, Deno, Bun, and Node compatible):
 
